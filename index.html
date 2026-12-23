@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <title>X-MAS PROTOCOL — Dein Geschenk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #050505;
+      --fg: #ffffff;
+      --primary: #00ffd1;
+      --accent: #ff007a;
+      --gold: #ffd166;
+      --purple: #a78bfa;
+      --font-h: "Unbounded", system-ui, sans-serif;
+      --font-m: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-m);
+      min-height: 100svh;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+    .hidden { display: none !important; }
+    .screen {
+      position: relative;
+      min-height: 100svh;
+      padding: max(24px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+    .wrap {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 420px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .bg-glow {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(110% 60% at 50% -10%, rgba(0,255,209,0.12), transparent 60%),
+        radial-gradient(90% 55% at 95% 110%, rgba(255,0,122,0.12), transparent 62%);
+    }
+    .lane-lines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.35;
+      background-image: repeating-linear-gradient(to right, rgba(255,255,255,0.06) 0 1px, transparent 1px 64px);
+    }
+    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+    .flake {
+      position: absolute; top: -10px; border-radius: 50%; background: #fff;
+      box-shadow: 0 0 6px rgba(255,255,255,0.6);
+      animation: drift-down linear infinite;
+    }
+    @keyframes drift-down {
+      0% { transform: translate3d(0, -5vh, 0); opacity: 0; }
+      10% { opacity: 1; }
+      100% { transform: translate3d(18px, 110vh, 0); opacity: 0; }
+    }
+    @keyframes float-slow {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(2deg); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(1.06); }
+    }
+    @keyframes rise-in {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-120%) skewX(-14deg); }
+      100% { transform: translateX(240%) skewX(-14deg); }
+    }
+    .neon { text-shadow: 0 0 14px rgba(0,255,209,0.55), 0 0 40px rgba(0,255,209,0.25); }
+    .neon-pink { text-shadow: 0 0 14px rgba(255,0,122,0.5), 0 0 40px rgba(255,0,122,0.22); }
+    .primary { color: var(--primary); }
+    .accent { color: var(--accent); }
+    .btn {
+      width: 100%; border-radius: 999px; border: 1px solid rgba(0,255,209,0.6);
+      background: rgba(0,255,209,0.08); color: var(--primary);
+      font-family: var(--font-m); font-size: 11px; letter-spacing: 0.28em;
+      text-transform: uppercase; padding: 16px 20px; cursor: pointer;
+      position: relative; overflow: hidden; user-select: none; touch-action: none;
+      transition: background 0.15s, opacity 0.2s;
+    }
+    .btn:active { background: rgba(0,255,209,0.2); }
+    .btn:disabled { border-color: rgba(255,255,255,0.12); background: rgba(255,255,255,0.03); color: rgba(255,255,255,0.3); cursor: default; }
+    .btn-glow { box-shadow: 0 0 0 1px rgba(0,255,209,0.35), 0 0 28px rgba(0,255,209,0.16), inset 0 0 26px rgba(0,255,209,0.06); }
+    .btn-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: rgba(0,255,209,0.25); pointer-events: none; }
+
+    .top-bar { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+    .intro-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 28px; padding: 24px 0; }
+    .orb-box { position: relative; width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; }
+    .orb-glow { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(0,255,209,0.28), transparent 66%); filter: blur(22px); animation: pulse-glow 5s ease-in-out infinite; }
+    .orb-ring1 { position: absolute; width: 205px; height: 205px; border-radius: 50%; border: 1px solid rgba(0,255,209,0.2); }
+    .orb-ring2 { position: absolute; width: 245px; height: 245px; border-radius: 50%; border: 1px solid rgba(255,0,122,0.15); }
+    .ball {
+      position: relative; width: 140px; height: 140px; border-radius: 50%;
+      background: radial-gradient(circle at 32% 26%, #3a4048 0%, #14171c 42%, #05070a 100%);
+      box-shadow: inset -10px -14px 32px rgba(0,0,0,0.9), inset 8px 8px 22px rgba(255,255,255,0.06), 0 0 0 1px rgba(0,255,209,0.22), 0 24px 60px rgba(0,255,209,0.16);
+      animation: float-slow 7s ease-in-out infinite;
+    }
+    .hole { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,0.85); box-shadow: inset 0 2px 4px rgba(255,255,255,0.14); }
+    h1.title { font-family: var(--font-h); font-size: 32px; line-height: 1.08; text-transform: uppercase; font-weight: 800; }
+    .subtitle { max-width: 300px; font-size: 13px; line-height: 1.6; color: rgba(255,255,255,0.55); }
+    .hint-small { text-align: center; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255,255,255,0.32); margin-top: 12px; }
+
+    .progress-bar { display: flex; gap: 6px; margin: 14px 0; }
+    .seg { height: 3px; flex: 1; border-radius: 99px; background: rgba(255,255,255,0.12); transition: all 0.4s; }
+    .seg.done { background: var(--primary); box-shadow: 0 0 12px rgba(0,255,209,0.7); }
+    .seg.active { background: rgba(255,255,255,0.55); }
+    .card {
+      position: relative; margin-top: 18px; border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);
+      padding: 18px; box-shadow: 0 30px 80px -40px rgba(0,255,209,0.35);
+      backdrop-filter: blur(6px);
+    }
+    .flash-overlay {
+      position: absolute; inset: 0; z-index: 20; border-radius: 18px;
+      background: rgba(5,5,5,0.88); backdrop-filter: blur(4px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      animation: rise-in 0.25s ease;
+    }
+    .flash-circle {
+      width: 64px; height: 64px; border-radius: 50%; background: rgba(0,255,209,0.15);
+      display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--primary);
+      box-shadow: 0 0 0 1px rgba(0,255,209,0.4), 0 0 30px rgba(0,255,209,0.25);
+    }
+    .game-head { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 14px; }
+
+    .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mem-card { aspect-ratio: 1; border: none; background: transparent; cursor: pointer; perspective: 700px; }
+    .mem-inner { position: relative; width: 100%; height: 100%; transition: transform 0.45s; transform-style: preserve-3d; }
+    .mem-card.open .mem-inner { transform: rotateY(180deg); }
+    .mem-face {
+      position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      backface-visibility: hidden; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+    }
+    .mem-front { font-family: var(--font-h); font-size: 16px; color: rgba(0,255,209,0.4); font-weight: 700; }
+    .mem-back { transform: rotateY(180deg); font-size: 26px; background: rgba(255,255,255,0.08); }
+    .mem-card.matched .mem-back { border-color: rgba(0,255,209,0.6); background: rgba(0,255,209,0.12); box-shadow: 0 0 18px rgba(0,255,209,0.25); }
+
+    .cap-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); font-size: 11px; color: rgba(255,255,255,0.65); margin-bottom: 14px; }
+    .cap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .cap-tile {
+      position: relative; aspect-ratio: 1; border-radius: 10px; font-size: 30px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); transition: all 0.15s;
+    }
+    .cap-tile.active { border-color: var(--primary); background: rgba(0,255,209,0.15); box-shadow: 0 0 18px rgba(0,255,209,0.3); }
+    .cap-dot { position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+
+    .quiz-q { font-family: var(--font-h); font-size: 15px; line-height: 1.4; min-height: 54px; margin-bottom: 14px; }
+    .quiz-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .quiz-btn {
+      width: 100%; text-align: left; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.8); font-family: var(--font-m); font-size: 12px; transition: all 0.2s;
+    }
+    .quiz-btn.right { border-color: var(--primary); background: rgba(0,255,209,0.15); color: var(--primary); }
+    .quiz-btn.wrong { border-color: var(--accent); background: rgba(255,0,122,0.12); color: var(--accent); }
+
+    .color-box { height: 120px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+    .color-word { font-family: var(--font-h); font-size: 36px; font-weight: 800; text-transform: uppercase; }
+    .color-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .c-btn { padding: 12px 6px; border-radius: 12px; font-family: var(--font-m); font-size: 11px; letter-spacing: 0.16em; cursor: pointer; border: 1px solid; background: transparent; }
+
+    .lane-area {
+      position: relative; aspect-ratio: 4/5; width: 100%; border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1); touch-action: none; user-select: none;
+      background: linear-gradient(180deg, #0a1014 0%, #0d171c 55%, #070b0e 100%);
+    }
+    .lane-under { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
+    .oil-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(6, 1fr); }
+    .oil-cell { border: 1px solid rgba(255,255,255,0.06); background: radial-gradient(circle at 50% 45%, rgba(206,226,232,0.34), rgba(150,175,185,0.18)); transition: opacity 0.4s; }
+    .oil-cell.clean { opacity: 0; }
+    .oil-bar { position: absolute; left: 16px; right: 16px; bottom: 14px; height: 3px; border-radius: 99px; background: rgba(255,255,255,0.1); pointer-events: none; overflow: hidden; }
+    .oil-fill { height: 100%; width: 0%; background: var(--primary); box-shadow: 0 0 12px rgba(0,255,209,0.8); transition: width 0.25s; }
+
+    .simon-row { display: flex; justify-content: center; gap: 12px; padding: 14px 0 20px; }
+    .pin-btn { width: 62px; height: 62px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); cursor: pointer; transition: all 0.14s; }
+
+    .strike-track { position: relative; height: 112px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.5); overflow: hidden; margin-bottom: 14px; }
+    .strike-zone { position: absolute; top: 0; bottom: 0; left: 38%; width: 24%; border-left: 1px dashed rgba(0,255,209,0.55); border-right: 1px dashed rgba(0,255,209,0.55); background: rgba(0,255,209,0.1); }
+    .strike-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,0.12); }
+    .strike-ball {
+      position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 32% 28%, #3a4048 0%, #14171c 45%, #05070a 100%);
+      box-shadow: 0 0 0 1px rgba(0,255,209,0.5), 0 0 24px rgba(0,255,209,0.45);
+    }
+    .strike-res { position: absolute; inset: 0; background: rgba(5,5,5,0.72); display: flex; align-items: center; justify-content: center; font-family: var(--font-h); font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; }
+
+    .gift-btn { position: relative; width: 176px; height: 210px; margin-top: 36px; background: none; border: none; cursor: pointer; }
+    .gift-glow { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255,0,122,0.38), transparent 66%); filter: blur(22px); animation: pulse-glow 4s infinite; }
+    .gift-lid {
+      position: absolute; bottom: 112px; left: 50%; width: 144px; height: 28px; transform: translateX(-50%);
+      border-radius: 6px; border: 1px solid rgba(0,255,209,0.4); background: linear-gradient(180deg, #1c242b, #101519);
+      transition: all 0.7s ease-out;
+    }
+    .gift-box {
+      position: absolute; bottom: 0; left: 50%; width: 128px; height: 112px; transform: translateX(-50%);
+      border-radius: 8px; border: 1px solid rgba(0,255,209,0.3); background: linear-gradient(180deg, #151b21, #0a0e12);
+      overflow: hidden; transition: all 0.7s ease-out;
+    }
+    .ribbon { position: absolute; left: 50%; top: 0; bottom: 0; width: 16px; transform: translateX(-50%); background: var(--accent); box-shadow: 0 0 16px rgba(255,0,122,0.8); }
+    .gift-btn.open .gift-lid { transform: translate(-50%, -90px) rotate(-14deg); opacity: 0; }
+    .gift-btn.open .gift-box { transform: translate(-50%, 24px) scale(0.95); opacity: 0; }
+
+    .voucher {
+      position: relative; margin-top: 16px; border-radius: 24px; overflow: hidden;
+      border: 1px solid rgba(0,255,209,0.28);
+      background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.015));
+      padding: 22px; box-shadow: 0 40px 120px -50px rgba(0,255,209,0.5);
+      animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .shimmer {
+      position: absolute; inset: 0 auto 0 0; width: 35%; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      animation: shimmer 4s ease-in-out 0.8s infinite;
+    }
+    .v-div { height: 1px; margin: 18px 0; background: linear-gradient(90deg, rgba(0,255,209,0.4), rgba(255,255,255,0.1), transparent); }
+    .v-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .v-dt { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255,255,255,0.38); }
+    .v-dd { font-size: 12px; margin-top: 4px; color: rgba(255,255,255,0.88); line-height: 1.4; }
+    .v-list { list-style: none; margin-top: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.75); }
+    .v-list li { display: flex; gap: 8px; align-items: flex-start; }
+    .v-msg { margin-top: 18px; border-left: 2px solid rgba(255,0,122,0.65); padding-left: 12px; font-size: 12px; line-height: 1.6; color: rgba(255,255,255,0.68); }
+    .v-code { margin-top: 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; border: 1px dashed rgba(255,255,255,0.22); background: rgba(0,0,0,0.32); padding: 12px 16px; }
+    .restart-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: rgba(255,255,255,0.55); font-family: var(--font-m); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; padding: 8px 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="lane-lines"></div>
+  <div id="snow"></div>
+
+  <section id="screen-intro" class="screen">
+    <div class="wrap" style="justify-content:space-between;">
+      <div class="top-bar"><span class="primary">X-MAS_PROTOCOL</span><span>2026</span></div>
+      <div class="intro-center">
+        <div class="orb-box">
+          <div class="orb-glow"></div>
+          <div class="orb-ring1"></div>
+          <div class="orb-ring2"></div>
+          <div class="ball">
+            <span class="hole" style="left:38%;top:30%;"></span>
+            <span class="hole" style="left:58%;top:34%;"></span>
+            <span class="hole" style="left:47%;top:52%;"></span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;align-items:center;">
+          <p id="intro-to" class="accent" style="font-size:10px;letter-spacing:0.34em;text-transform:uppercase;"></p>
+          <h1 class="title">Dein Geschenk<br><span class="primary neon">ist gesperrt</span></h1>
+          <p class="subtitle">7 kleine Prüfungen. Ein Bowlingabend. Beweise, dass du kein Roboter bist.</p>
+        </div>
+      </div>
+      <div>
+        <button id="hold-btn" type="button" class="btn btn-glow">
+          <span id="hold-fill" class="btn-fill"></span>
+          <span id="hold-label" style="position:relative;z-index:2;">Gedrückt halten</span>
+        </button>
+        <p class="hint-small">1,2 Sekunden halten, um zu starten</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-trial" class="screen hidden">
+    <div class="wrap">
+      <div class="top-bar">
+        <span id="trial-counter" class="primary">Prüfung 01 / 07</span>
+        <span id="trial-label" style="color:rgba(255,255,255,0.4);"></span>
+      </div>
+      <div id="progress-bar" class="progress-bar"></div>
+      <p id="trial-hint" style="font-size:12px;color:rgba(255,255,255,0.48);line-height:1.5;"></p>
+
+      <div class="card">
+        <div id="game-mount"></div>
+        <div id="flash-overlay" class="flash-overlay hidden">
+          <div class="flash-circle">✓</div>
+          <p class="primary neon" style="font-family:var(--font-h);font-size:14px;letter-spacing:0.2em;text-transform:uppercase;">Bestanden</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-gift" class="screen hidden">
+    <div class="wrap" style="justify-content:center;align-items:center;text-align:center;">
+      <p class="primary" style="font-size:10px;letter-spacing:0.34em;text-transform:uppercase;">7 / 7 bestanden</p>
+      <h1 class="title" style="margin-top:14px;font-size:28px;">Ein Klick fehlt<br><span class="primary neon">noch</span></h1>
+      <p class="subtitle" style="margin-top:10px;font-size:12px;">Drück auf das Geschenk – dann gehört der Abend dir.</p>
+
+      <button id="gift-open-btn" type="button" class="gift-btn" aria-label="Geschenk öffnen">
+        <span class="gift-glow"></span>
+        <span class="gift-lid"><span class="ribbon"></span></span>
+        <span class="gift-box"><span class="ribbon"></span></span>
+        <span id="gift-tap-label" style="position:absolute;left:0;right:0;bottom:-22px;font-size:10px;letter-spacing:0.28em;text-transform:uppercase;color:rgba(255,255,255,0.45);">Tippen</span>
+      </button>
+    </div>
+  </section>
+
+  <section id="screen-voucher" class="screen hidden">
+    <div class="wrap">
+      <div class="top-bar"><span class="primary">Mission abgeschlossen</span><span class="accent">✦</span></div>
+      <div class="voucher">
+        <div class="shimmer"></div>
+        <div style="position:relative;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10px;letter-spacing:0.32em;text-transform:uppercase;color:rgba(255,255,255,0.45);">Gutschein</span>
+            <span style="font-size:24px;">🎳</span>
+          </div>
+          <h1 id="v-event" style="font-family:var(--font-h);font-size:26px;text-transform:uppercase;margin-top:18px;line-height:1.1;"></h1>
+          <p id="v-headline" class="primary" style="font-size:12px;margin-top:8px;"></p>
+          <p id="v-tagline" style="font-size:12px;color:rgba(255,255,255,0.58);margin-top:10px;line-height:1.5;"></p>
+          <div class="v-div"></div>
+          <div id="v-details" class="v-grid"></div>
+          <ul id="v-includes" class="v-list"></ul>
+          <p id="v-message" class="v-msg"></p>
+          <div class="v-code">
+            <div>
+              <p class="v-dt">Code</p>
+              <p id="v-code-val" class="primary" style="font-size:13px;letter-spacing:0.16em;margin-top:4px;"></p>
+            </div>
+            <span style="font-size:10px;color:rgba(255,255,255,0.3);">///</span>
+          </div>
+          <p id="v-footnote" style="font-size:11px;color:rgba(255,255,255,0.42);margin-top:14px;line-height:1.5;"></p>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;">
+        <p id="v-to" class="accent" style="font-size:10px;letter-spacing:0.26em;text-transform:uppercase;"></p>
+        <button id="restart-btn" type="button" class="restart-btn">↺ Nochmal</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const GIFT = {
+      to: "Für meinen großen Bruder",
+      event: "Bowlingabend",
+      headline: "Ein Abend auf der Bahn",
+      tagline: "Zwei Stunden Bowlen, danach was essen – mit wem du willst.",
+      message: "Du hast dir dieses Jahr echt Mühe gegeben – Zeit für eine Revanche auf der Bahn. Ob zu zweit, mit Freunden oder der ganzen Familie: Bring einfach mit, wen du willst. Ich hab schon reserviert, jetzt liegt es an dir, mich zu schlagen.",
+      code: "XMAS-STRIKE-2026",
+      details: [
+        { label: "Aktivität", value: "Bowling – 2 Stunden" },
+        { label: "Für wen", value: "Dich – zu zweit, mit Freunden oder Familie" },
+        { label: "Wann", value: "Termin nach deiner Wahl" },
+        { label: "Ort", value: "Bowling-Center (folgt)" }
+      ],
+      includes: [
+        "Reservierte Bahn für 2 Stunden",
+        "Bowling-Schuhe inklusive",
+        "Getränke gehen auf mich",
+        "Begleitung frei wählbar – allein, zu zweit oder die ganze Crew"
+      ],
+      footnote: "Einfach Bescheid sagen, wann du Zeit hast – ich organisiere den Rest."
+    };
+
+    const TRIALS = [
+      { id: "memory", label: "PIN MEMORY", hint: "Finde alle Paare auf der Bahn." },
+      { id: "captcha", label: "RENTIER-CHECK", hint: "Zeig, dass du kein Roboter bist." },
+      { id: "quiz", label: "X-MAS QUIZ", hint: "Drei Fragen rund um Bahn und Rentiere." },
+      { id: "colorrush", label: "FARB-BLITZ", hint: "Tippe auf die Farbe der Schrift – nicht auf das Wort." },
+      { id: "slider", label: "OIL RUB", hint: "Wisch die Bahn sauber." },
+      { id: "simon", label: "LICHT-REIHE", hint: "Merke dir die Reihenfolge und tippe sie nach." },
+      { id: "bowling", label: "SPEED STRIKE", hint: "Triff die Mitte. Ein Wurf." }
+    ];
+
+    (function makeSnow() {
+      const box = document.getElementById("snow");
+      for (let i = 0; i < 34; i++) {
+        const s = document.createElement("span");
+        s.className = "flake";
+        const seed = (i * 9301 + 49297) % 233280;
+        const r = seed / 233280;
+        const r2 = ((i * 4243 + 7919) % 1000) / 1000;
+        const size = 2 + Math.round(r2 * 3);
+        s.style.cssText = `left:${Math.round(r*100)}%;width:${size}px;height:${size}px;opacity:${0.18+r2*0.42};animation-duration:${12+Math.round(r*14)}s;animation-delay:${-Math.round(r2*22)}s;`;
+        box.appendChild(s);
+      }
+    })();
+
+    document.getElementById("intro-to").textContent = GIFT.to;
+    document.getElementById("v-event").textContent = "1 × " + GIFT.event;
+    document.getElementById("v-headline").textContent = GIFT.headline;
+    document.getElementById("v-tagline").textContent = GIFT.tagline;
+    document.getElementById("v-message").textContent = GIFT.message;
+    document.getElementById("v-code-val").textContent = GIFT.code;
+    document.getElementById("v-footnote").textContent = GIFT.footnote;
+    document.getElementById("v-to").textContent = GIFT.to;
+    document.getElementById("v-details").innerHTML = GIFT.details.map(d => `<div><div class="v-dt">${d.label}</div><div class="v-dd">${d.value}</div></div>`).join("");
+    document.getElementById("v-includes").innerHTML = GIFT.includes.map(x => `<li><span class="primary">✓</span><span>${x}</span></li>`).join("");
+
+    const screens = {
+      intro: document.getElementById("screen-intro"),
+      trial: document.getElementById("screen-trial"),
+      gift: document.getElementById("screen-gift"),
+      voucher: document.getElementById("screen-voucher")
+    };
+    function showScreen(name) {
+      Object.values(screens).forEach(el => el.classList.add("hidden"));
+      screens[name].classList.remove("hidden");
+    }
+
+    let currentIdx = 0;
+    let cleanupGame = null;
+    let solving = false;
+
+    function startTrial(idx) {
+      if (cleanupGame) { cleanupGame(); cleanupGame = null; }
+      currentIdx = idx;
+      solving = false;
+      const t = TRIALS[idx];
+      document.getElementById("trial-counter").textContent = `Prüfung ${String(idx+1).padStart(2,"0")} / ${String(TRIALS.length).padStart(2,"0")}`;
+      document.getElementById("trial-label").textContent = t.label;
+      document.getElementById("trial-hint").textContent = t.hint;
+      document.getElementById("flash-overlay").classList.add("hidden");
+      document.getElementById("progress-bar").innerHTML = TRIALS.map((_, i) =>
+        `<span class="seg ${i < idx ? "done" : i === idx ? "active" : ""}"></span>`
+      ).join("");
+      const mount = document.getElementById("game-mount");
+      mount.innerHTML = "";
+      cleanupGame = GAMES[t.id](mount, onSolved) || null;
+    }
+
+    function onSolved() {
+      if (solving) return;
+      solving = true;
+      document.getElementById("flash-overlay").classList.remove("hidden");
+      setTimeout(() => {
+        if (currentIdx + 1 < TRIALS.length) startTrial(currentIdx + 1);
+        else showScreen("gift");
+      }, 1200);
+    }
+
+    const holdBtn = document.getElementById("hold-btn");
+    const holdFill = document.getElementById("hold-fill");
+    const holdLabel = document.getElementById("hold-label");
+    let holdRaf = null, holdStart = 0, holdDone = false;
+    function beginHold() {
+      if (holdDone) return;
+      holdStart = performance.now();
+      holdLabel.textContent = "Halten…";
+      const tick = (now) => {
+        const p = Math.min(1, (now - holdStart) / 1200);
+        holdFill.style.width = (p * 100) + "%";
+        if (p >= 1) {
+          holdDone = true;
+          showScreen("trial");
+          startTrial(0);
+          return;
+        }
+        holdRaf = requestAnimationFrame(tick);
+      };
+      holdRaf = requestAnimationFrame(tick);
+    }
+    function endHold() {
+      if (holdRaf) cancelAnimationFrame(holdRaf);
+      if (!holdDone) { holdFill.style.width = "0%"; holdLabel.textContent = "Gedrückt halten"; }
+    }
+    holdBtn.addEventListener("pointerdown", beginHold);
+    holdBtn.addEventListener("pointerup", endHold);
+    holdBtn.addEventListener("pointerleave", endHold);
+    holdBtn.addEventListener("pointercancel", endHold);
+
+    const giftBtn = document.getElementById("gift-open-btn");
+    giftBtn.addEventListener("click", () => {
+      if (giftBtn.classList.contains("open")) return;
+      giftBtn.classList.add("open");
+      document.getElementById("gift-tap-label").style.display = "none";
+      if (window.confetti) {
+        window.confetti({ particleCount: 160, spread: 90, startVelocity: 46, scalar: 0.9, origin: { y: 0.62 }, colors: ["#00FFD1", "#FF007A", "#FFFFFF", "#FFD166"] });
+      }
+      setTimeout(() => showScreen("voucher"), 1600);
+    });
+
+    document.getElementById("restart-btn").addEventListener("click", () => {
+      holdDone = false; holdFill.style.width = "0%"; holdLabel.textContent = "Gedrückt halten";
+      giftBtn.classList.remove("open");
+      document.getElementById("gift-tap-label").style.display = "";
+      showScreen("intro");
+    });
+
+    const GAMES = {
+      memory(mount, done) {
+        const syms = ["🎳", "🎄", "🎁", "⭐", "🔔", "🧦"];
+        const deck = [...syms, ...syms].sort(() => Math.random() - 0.5);
+        let open = [], matched = new Set(), lock = false, moves = 0;
+        mount.innerHTML = `<div class="game-head"><span>Pin Memory</span><span id="mem-stat">Paare 0 / 6 · Züge 0</span></div><div class="mem-grid" id="mem-grid"></div>`;
+        const grid = mount.querySelector("#mem-grid");
+        const stat = mount.querySelector("#mem-stat");
+        deck.forEach((sym, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button"; btn.className = "mem-card";
+          btn.innerHTML = `<div class="mem-inner"><div class="mem-face mem-front">?</div><div class="mem-face mem-back">${sym}</div></div>`;
+          btn.addEventListener("click", () => {
+            if (lock || open.includes(i) || matched.has(i)) return;
+            btn.classList.add("open"); open.push(i);
+            if (open.length < 2) return;
+            moves++;
+            const [a, b] = open;
+            if (deck[a] === deck[b]) {
+              matched.add(a); matched.add(b);
+              grid.children[a].classList.add("matched");
+              grid.children[b].classList.add("matched");
+              open = [];
+              if (matched.size === deck.length) setTimeout(done, 450);
+            } else {
+              lock = true;
+              setTimeout(() => {
+                grid.children[a].classList.remove("open");
+                grid.children[b].classList.remove("open");
+                open = []; lock = false;
+              }, 700);
+            }
+            stat.textContent = `Paare ${matched.size/2} / 6 · Züge ${moves}`;
+          });
+          grid.appendChild(btn);
+        });
+      },
+
+      captcha(mount, done) {
+        const tiles = [
+          { e:"🎄", t:false }, { e:"🦌", t:true }, { e:"🎁", t:false },
+          { e:"🦌", t:true }, { e:"🎅", t:false }, { e:"⛄", t:false },
+          { e:"🦌", t:true }, { e:"🔔", t:false }, { e:"🧦", t:false }
+        ];
+        let picked = new Set();
+        mount.innerHTML = `
+          <div class="cap-banner"><span class="primary">🛡</span><span>Captcha: Wähle alle Felder mit einem <span class="primary">Rentier</span> aus.</span></div>
+          <div class="cap-grid" id="cap-grid"></div>
+          <p id="cap-err" class="accent" style="font-size:11px;margin-bottom:10px;display:none;"></p>
+          <button id="cap-btn" type="button" class="btn" disabled>Verifizieren</button>`;
+        const grid = mount.querySelector("#cap-grid");
+        const err = mount.querySelector("#cap-err");
+        const vBtn = mount.querySelector("#cap-btn");
+        tiles.forEach((tile, i) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cap-tile"; b.innerHTML = tile.e;
+          b.addEventListener("click", () => {
+            err.style.display = "none";
+            if (picked.has(i)) { picked.delete(i); b.classList.remove("active"); b.innerHTML = tile.e; }
+            else { picked.add(i); b.classList.add("active"); b.innerHTML = `${tile.e}<span class="cap-dot"></span>`; }
+            vBtn.disabled = picked.size === 0;
+          });
+          grid.appendChild(b);
+        });
+        vBtn.addEventListener("click", () => {
+          const ok = picked.size === 3 && [...picked].every(i => tiles[i].t);
+          if (ok) done();
+          else {
+            err.textContent = "Nicht ganz – da hat sich was Falsches eingeschlichen.";
+            err.style.display = "block";
+            picked.clear(); vBtn.disabled = true;
+            [...grid.children].forEach((c, idx) => { c.classList.remove("active"); c.innerHTML = tiles[idx].e; });
+          }
+        });
+      },
+
+      quiz(mount, done) {
+        const qs = [
+          { q: "Wie viele Pins stehen nach einem perfekten Strike noch?", a: ["Keiner", "Einer", "Alle sieben"], c: 0 },
+          { q: "Was ist ein „Turkey“ auf der Bahn?", a: ["Ein Ersatzwurf", "Drei Strikes in Folge", "Ein verlorener Ball"], c: 1 },
+          { q: "Wie viele Rentiere ziehen den Schlitten (mit Rudolf)?", a: ["Acht", "Neun", "Zwölf"], c: 1 }
+        ];
+        let idx = 0, score = 0, busy = false;
+        function render() {
+          if (idx >= qs.length) {
+            if (score >= 2) { setTimeout(done, 400); return; }
+            mount.innerHTML = `<div style="text-align:center;padding:18px 0;">
+              <p class="accent neon-pink" style="font-family:var(--font-h);font-size:15px;margin-bottom:10px;">${score} von 3</p>
+              <p style="font-size:12px;color:rgba(255,255,255,0.55);margin-bottom:18px;">Fast. Der Weihnachtsmann ist streng, wenn es um Bowling geht.</p>
+              <button id="q-retry" class="btn">Nochmal</button></div>`;
+            mount.querySelector("#q-retry").onclick = () => { idx = 0; score = 0; render(); };
+            return;
+          }
+          const cur = qs[idx];
+          mount.innerHTML = `<div class="game-head"><span>X-Mas Quiz</span><span>Frage ${idx+1} / 3 · ${score} richtig</span></div>
+            <p class="quiz-q">${cur.q}</p><div class="quiz-opts" id="q-opts"></div>
+            <p style="text-align:center;font-size:11px;color:rgba(255,255,255,0.35);">Zwei von drei müssen stimmen.</p>`;
+          const box = mount.querySelector("#q-opts");
+          cur.a.forEach((ans, i) => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "quiz-btn"; b.textContent = ans;
+            b.onclick = () => {
+              if (busy) return; busy = true;
+              if (i === cur.c) { score++; b.classList.add("right"); }
+              else { b.classList.add("wrong"); box.children[cur.c].classList.add("right"); }
+              setTimeout(() => { idx++; busy = false; render(); }, 900);
+            };
+            box.appendChild(b);
+          });
+        }
+        render();
+      },
+
+      colorrush(mount, done) {
+        const C = { ROT: "#FF2D55", BLAU: "#2D7BFF", GELB: "#FFD166" };
+        const R = [
+          { w: "ROT", ink: "BLAU" }, { w: "GELB", ink: "ROT" },
+          { w: "BLAU", ink: "GELB" }, { w: "ROT", ink: "GELB" }, { w: "GELB", ink: "BLAU" }
+        ];
+        let idx = 0, wrong = 0;
+        function render() {
+          const r = R[idx];
+          mount.innerHTML = `
+            <div class="game-head"><span>Farb-Blitz</span><span>${idx+1} / ${R.length}</span></div>
+            <div class="color-box"><span class="color-word" style="color:${C[r.ink]};text-shadow:0 0 24px ${C[r.ink]}66;">${r.w}</span></div>
+            <p style="text-align:center;font-size:11px;color:rgba(255,255,255,0.48);">Tippe auf die <span class="primary">Farbe der Schrift</span>.</p>
+            <div class="color-btns" id="c-btns"></div>
+            <p id="c-msg" style="text-align:center;font-size:11px;margin-top:12px;color:rgba(255,255,255,0.3);">Fünf Runden am Stück.</p>`;
+          const btns = mount.querySelector("#c-btns");
+          const msg = mount.querySelector("#c-msg");
+          Object.keys(C).forEach(k => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "c-btn"; b.textContent = k;
+            b.style.cssText = `border-color:${C[k]}88;color:${C[k]};background:${C[k]}18;`;
+            b.onclick = () => {
+              if (k === r.ink) { idx++; if (idx >= R.length) done(); else render(); }
+              else { wrong++; msg.textContent = `Falsch – schau auf die Schrift, nicht auf das Wort. (${wrong})`; msg.style.color = "var(--accent)"; }
+            };
+            btns.appendChild(b);
+          });
+        }
+        render();
+      },
+
+      slider(mount, done) {
+        const COLS = 8, ROWS = 6, TOTAL = COLS * ROWS;
+        let clean = new Set(), drawing = false, finished = false;
+        mount.innerHTML = `
+          <div class="game-head"><span>Oil Rub</span><span id="oil-pct">Bahn 0% sauber</span></div>
+          <div class="lane-area" id="oil-area">
+            <div class="lane-under"><div style="font-size:46px;">🎳</div><p class="primary neon" style="font-family:var(--font-h);font-size:12px;letter-spacing:0.25em;text-transform:uppercase;">Bahn frei</p><div>🎄 ⭐ 🎄</div></div>
+            <div class="oil-grid" id="oil-grid"></div>
+            <div class="oil-bar"><div class="oil-fill" id="oil-fill"></div></div>
+          </div>
+          <p style="text-align:center;font-size:11px;color:rgba(255,255,255,0.4);margin-top:12px;">Mit dem Finger oder der Maus über die Bahn wischen.</p>`;
+        const grid = mount.querySelector("#oil-grid");
+        const area = mount.querySelector("#oil-area");
+        const pctEl = mount.querySelector("#oil-pct");
+        const fill = mount.querySelector("#oil-fill");
+        const cells = [];
+        for (let i = 0; i < TOTAL; i++) {
+          const c = document.createElement("div"); c.className = "oil-cell";
+          grid.appendChild(c); cells.push(c);
+        }
+        function wipe(e) {
+          if (finished) return;
+          const rect = area.getBoundingClientRect();
+          const x = e.clientX - rect.left, y = e.clientY - rect.top;
+          if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+          const col = Math.min(COLS - 1, Math.floor((x / rect.width) * COLS));
+          const row = Math.min(ROWS - 1, Math.floor((y / rect.height) * ROWS));
+          const idx = row * COLS + col;
+          if (!clean.has(idx)) {
+            clean.add(idx); cells[idx].classList.add("clean");
+            const pct = Math.round((clean.size / TOTAL) * 100);
+            pctEl.textContent = `Bahn ${pct}% sauber`;
+            fill.style.width = pct + "%";
+            if (clean.size >= TOTAL * 0.8) { finished = true; pctEl.className = "primary"; setTimeout(done, 400); }
+          }
+        }
+        area.addEventListener("pointerdown", e => { drawing = true; area.setPointerCapture?.(e.pointerId); wipe(e); });
+        area.addEventListener("pointermove", e => { if (drawing) wipe(e); });
+        area.addEventListener("pointerup", () => drawing = false);
+        area.addEventListener("pointercancel", () => drawing = false);
+      },
+
+      simon(mount, done) {
+        const PINS = [
+          { n: "Türkis", c: "#00FFD1" }, { n: "Pink", c: "#FF007A" },
+          { n: "Gold", c: "#FFD166" }, { n: "Violett", c: "#A78BFA" }
+        ];
+        let seq = [], step = 0, phase = "idle", timers = [];
+        const clr = () => { timers.forEach(clearTimeout); timers = []; };
+        mount.innerHTML = `
+          <div class="game-head"><span>Licht-Reihe</span><span id="sim-stat">Bereit?</span></div>
+          <div class="simon-row" id="sim-row"></div>
+          <button id="sim-start" type="button" class="btn">Reihe starten</button>
+          <p id="sim-hint" class="hidden" style="text-align:center;font-size:11px;color:rgba(255,255,255,0.4);">4 Lichter. Reihenfolge merken, dann tippen.</p>`;
+        const stat = mount.querySelector("#sim-stat");
+        const row = mount.querySelector("#sim-row");
+        const startBtn = mount.querySelector("#sim-start");
+        const hint = mount.querySelector("#sim-hint");
+        const btns = PINS.map((p, i) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "pin-btn"; b.setAttribute("aria-label", p.n);
+          b.onclick = () => tap(i);
+          row.appendChild(b); return b;
+        });
+        function light(i, on) {
+          const b = btns[i], c = PINS[i].c;
+          b.style.borderColor = on ? c : "rgba(255,255,255,0.14)";
+          b.style.background = on ? c : "rgba(255,255,255,0.04)";
+          b.style.boxShadow = on ? `0 0 26px ${c}, inset 0 0 18px ${c}` : "none";
+          b.style.transform = on ? "scale(1.06)" : "scale(1)";
+        }
+        function play() {
+          clr(); phase = "show"; step = 0; stat.className = ""; stat.textContent = "Schau zu…";
+          seq.forEach((pin, i) => {
+            timers.push(setTimeout(() => light(pin, true), 450 + i * 600));
+            timers.push(setTimeout(() => light(pin, false), 450 + i * 600 + 360));
+          });
+          timers.push(setTimeout(() => { phase = "input"; stat.textContent = "Tippe nach · 0 / 4"; }, 450 + seq.length * 600));
+        }
+        function tap(i) {
+          if (phase !== "input") return;
+          if (seq[step] === i) {
+            light(i, true); timers.push(setTimeout(() => light(i, false), 180));
+            step++;
+            if (step === seq.length) { phase = "done"; timers.push(setTimeout(done, 550)); }
+            else stat.textContent = `Tippe nach · ${step} / 4`;
+          } else {
+            phase = "err"; stat.className = "accent"; stat.textContent = "Falsch – nochmal von vorn";
+            timers.push(setTimeout(play, 900));
+          }
+        }
+        startBtn.onclick = () => {
+          seq = Array.from({ length: 4 }, () => Math.floor(Math.random() * 4));
+          startBtn.classList.add("hidden"); hint.classList.remove("hidden");
+          play();
+        };
+        return clr;
+      },
+
+      bowling(mount, done) {
+        let pos = 50, round = 1, active = true, raf = null, start = null;
+        mount.innerHTML = `
+          <div class="game-head"><span>Speed Strike</span><span id="stk-rnd">Wurf 1</span></div>
+          <div class="strike-track">
+            <div class="strike-zone"></div><div class="strike-line"></div>
+            <div class="strike-ball" id="stk-ball"></div>
+            <div class="strike-res hidden" id="stk-res"></div>
+          </div>
+          <button id="stk-btn" type="button" class="btn">Jetzt werfen</button>
+          <p style="text-align:center;font-size:11px;color:rgba(255,255,255,0.4);margin-top:12px;">Tippe, wenn die Kugel in der Zone steht.</p>`;
+        const ball = mount.querySelector("#stk-ball");
+        const res = mount.querySelector("#stk-res");
+        const rnd = mount.querySelector("#stk-rnd");
+        const btn = mount.querySelector("#stk-btn");
+        function loop(t) {
+          if (!active) return;
+          if (start === null) start = t;
+          const p = ((t - start) % 1900) / 1900;
+          pos = (p < 0.5 ? p * 2 : 2 - p * 2) * 100;
+          ball.style.left = pos + "%";
+          raf = requestAnimationFrame(loop);
+        }
+        raf = requestAnimationFrame(loop);
+        btn.onclick = () => {
+          if (!active) return;
+          active = false; cancelAnimationFrame(raf);
+          const hit = pos >= 38 && pos <= 62;
+          res.classList.remove("hidden");
+          if (hit) {
+            res.textContent = "Strike!"; res.className = "strike-res primary neon";
+            btn.disabled = true; btn.textContent = "Strike";
+            setTimeout(done, 850);
+          } else {
+            res.textContent = "Daneben"; res.className = "strike-res accent neon-pink";
+            setTimeout(() => {
+              res.classList.add("hidden"); round++; rnd.textContent = "Wurf " + round;
+              start = null; active = true; raf = requestAnimationFrame(loop);
+            }, 750);
+          }
+        };
+        return () => { active = false; if (raf) cancelAnimationFrame(raf); };
+      }
+    };
+  </script>
+</body>
+</html>
